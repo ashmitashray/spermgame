@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8"/>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#fff;overflow:hidden;font-family:'Roboto',sans-serif;user-select:none}
+
+/* ── Game canvas sits at z-index 0 ── */
+#c{display:block;position:absolute;inset:0;z-index:0}
+
+/* ── Screens sit above canvas ── */
+.screen{position:absolute;inset:0;display:none;z-index:20}
+.screen.active{display:flex}
+
+/* ── Intro ── */
+#intro{flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+#intro-anim{position:absolute;inset:0;z-index:0;pointer-events:none}
+#intro-content{position:relative;z-index:2;text-align:center;padding:36px 40px;max-width:440px;width:90%;background:rgba(255,255,255,0.9);backdrop-filter:blur(14px);border-radius:24px;border:1px solid rgba(0,52,115,0.1);box-shadow:0 8px 40px rgba(0,52,115,0.14)}
+#intro-logo{display:block;margin:0 auto 6px;max-height:110px;max-width:280px}
+#intro-logo-canvas{display:none;margin:0 auto 6px}
+.intro-divider{width:56px;height:3px;background:linear-gradient(90deg,#003473,#7ec8e3);border-radius:2px;margin:16px auto 18px}
+#intro-content h2{font-size:22px;font-weight:700;color:#003473;margin-bottom:10px}
+#intro-content p{font-size:13px;color:#7f8c8d;line-height:1.65;margin-bottom:14px}
+.hint-pill{display:inline-block;background:#f0f6ff;border:1px solid #b8d0ed;border-radius:8px;padding:8px 16px;font-size:12px;color:#003473;font-weight:500;margin-bottom:22px}
+.btn-primary{width:100%;background:#003473;color:#fff;border:none;padding:14px;border-radius:28px;font-size:15px;font-weight:500;cursor:pointer;font-family:'Roboto',sans-serif;box-shadow:0 4px 16px rgba(0,52,115,0.25);margin-bottom:12px}
+.btn-primary:hover{background:#002255}
+.btn-outline{width:100%;background:none;border:1.5px solid #b8d0ed;color:#003473;padding:11px;border-radius:28px;font-size:14px;font-weight:500;cursor:pointer;font-family:'Roboto',sans-serif}
+.btn-outline:hover{background:#003473;color:#fff;border-color:#003473}
+
+/* ── Leaderboard screen ── */
+#lb-screen{flex-direction:column;overflow-y:auto}
+#lb-anim{position:fixed;inset:0;z-index:0;pointer-events:none}
+.lb-header{background:rgba(0,52,115,0.93);backdrop-filter:blur(8px);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;position:relative;z-index:2}
+.lb-header img{height:36px}
+.lb-header .lb-htxt{text-align:center;flex:1}
+.lb-header .lb-htxt h1{color:#fff;font-size:16px;font-weight:500}
+.lb-header .lb-htxt p{color:rgba(255,255,255,0.6);font-size:11px}
+.lb-back{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:#fff;padding:7px 16px;border-radius:20px;font-size:12px;cursor:pointer;font-family:'Roboto',sans-serif;flex-shrink:0}
+.lb-inner{max-width:560px;margin:24px auto;width:100%;padding:0 16px 32px;position:relative;z-index:2}
+.stats-row{display:flex;gap:12px;margin-bottom:20px}
+.stat-card{flex:1;background:rgba(255,255,255,0.92);backdrop-filter:blur(6px);border-radius:12px;padding:14px;border:1px solid #e0eaf5;text-align:center}
+.stat-card .sv{font-size:26px;font-weight:700;color:#003473}
+.stat-card .sl{font-size:10px;color:#7f8c8d;text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.lb-table{background:rgba(255,255,255,0.93);backdrop-filter:blur(6px);border-radius:14px;border:1px solid #e0eaf5;overflow:hidden}
+.lb-table-head{background:#003473;padding:12px 20px;display:flex;align-items:center;justify-content:space-between}
+.lb-table-head span{color:#fff;font-size:14px;font-weight:500}
+.lb-table-head small{color:rgba(255,255,255,0.6);font-size:12px}
+.lb-row-item{display:flex;align-items:center;gap:12px;padding:11px 20px;border-bottom:1px solid #f0f4fa}
+.lb-row-item:nth-child(even){background:rgba(250,252,255,0.8)}
+.lb-badge{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+.lb-empty{padding:36px;text-align:center;color:#b0bec5;font-size:14px}
+
+/* ── Game top bar ── */
+#game-bar{position:absolute;top:0;left:0;right:0;height:52px;background:rgba(0,52,115,0.93);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:space-between;padding:0 16px;z-index:10;gap:10px}
+#game-bar .bar-logo{height:28px;flex-shrink:0}
+#game-bar .bar-logo-canvas{flex-shrink:0}
+#game-bar .bar-stats{display:flex;gap:8px;flex:1;justify-content:center}
+.stat{color:#fff;font-size:12px;font-weight:500;background:rgba(255,255,255,0.15);padding:4px 12px;border-radius:16px;white-space:nowrap}
+#game-bar .bar-btns{display:flex;gap:8px;flex-shrink:0}
+.bar-btn{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.25);color:#fff;padding:5px 12px;border-radius:16px;font-size:11px;font-weight:500;cursor:pointer;font-family:'Roboto',sans-serif;white-space:nowrap}
+.bar-btn:hover{background:rgba(255,255,255,0.28)}
+
+#controls{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);color:#7f8c8d;font-size:12px;pointer-events:none;background:rgba(255,255,255,0.9);padding:4px 14px;border-radius:20px;border:1px solid #d0e4f7;z-index:10}
+
+/* ── End overlay ── */
+#end-overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,52,115,0.55);backdrop-filter:blur(4px);z-index:40}
+#end-card{background:#fff;border-radius:20px;padding:28px 28px 22px;max-width:370px;width:90%;text-align:center;box-shadow:0 16px 48px rgba(0,52,115,0.18);overflow-y:auto;max-height:92vh}
+#end-card h2{font-size:22px;font-weight:700;color:#003473;margin-bottom:5px}
+.result-sub{font-size:13px;color:#7f8c8d;margin-bottom:14px;line-height:1.5;white-space:pre-line}
+.disc-band{background:#003473;border-radius:14px;padding:14px 20px;margin-bottom:12px}
+.disc-label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,0.65);margin-bottom:3px}
+.disc-pct{font-size:34px;font-weight:700;color:#7ec8e3}
+.disc-desc{font-size:12px;color:rgba(255,255,255,0.75);margin-top:2px}
+.code-row{background:#f0f6ff;border:1.5px dashed #7ec8e3;border-radius:10px;padding:9px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.code-val{font-size:17px;font-weight:700;color:#003473;letter-spacing:.1em}
+.copy-btn{font-size:11px;background:#003473;color:#fff;border:none;padding:5px 12px;border-radius:20px;cursor:pointer;pointer-events:all;font-family:'Roboto',sans-serif}
+.qr-wrap{margin-bottom:14px}
+.qr-label{font-size:11px;color:#7f8c8d;margin-bottom:6px}
+#qr-canvas{border-radius:8px;border:1px solid #e8eef7;display:block;margin:0 auto}
+.name-form{margin-bottom:14px;text-align:left}
+.name-form label{font-size:12px;color:#003473;font-weight:500;display:block;margin-bottom:8px}
+.name-form input{width:100%;padding:8px 12px;border:1.5px solid #b8d0ed;border-radius:8px;font-size:13px;margin-bottom:8px;font-family:'Roboto',sans-serif;color:#003473;outline:none}
+.name-form input:focus{border-color:#003473}
+.save-btn{width:100%;background:#003473;color:#fff;border:none;padding:9px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;font-family:'Roboto',sans-serif;pointer-events:all}
+.save-confirm{display:none;font-size:12px;color:#00b894;margin-top:6px;text-align:center}
+.play-btn{background:#003473;color:#fff;border:none;padding:11px 32px;border-radius:24px;font-size:14px;font-weight:500;cursor:pointer;width:100%;margin-bottom:8px;pointer-events:all;font-family:'Roboto',sans-serif}
+.tagline{font-size:11px;color:#b0bec5}
+</style>
+</head>
+<body>
+
+<!-- ── Game canvas (always behind everything) ── -->
+<canvas id="c"></canvas>
+
+<!-- ── Game top bar ── -->
+<div id="game-bar">
+  <img class="bar-logo" src="./mate-logo_003473.svg" alt="mate health"
+       onerror="this.style.display='none';document.getElementById('bar-logo-cv').style.display='block'"/>
+  <canvas id="bar-logo-cv" class="bar-logo-canvas" width="28" height="28" style="display:none"></canvas>
+  <div class="bar-stats">
+    <div class="stat" id="place">Position: —</div>
+    <div class="stat" id="timer">Time: 0.0s</div>
+    <div class="stat" id="rivals">Rivals ahead: —</div>
+  </div>
+  <div class="bar-btns">
+    <button class="bar-btn" onclick="goHome()">🏠 Home</button>
+    <button class="bar-btn" onclick="showScreen('lb-screen')">🏆 LB</button>
+  </div>
+</div>
+
+<div id="controls">Arrow keys / WASD to move</div>
+
+<!-- ── Intro Screen ── -->
+<div id="intro" class="screen active">
+  <canvas id="intro-anim"></canvas>
+  <div id="intro-content">
+    <img id="intro-logo" src="./mate-logo_003473.svg" alt="mate health"
+         onerror="this.style.display='none';document.getElementById('intro-logo-canvas').style.display='block'"/>
+    <canvas id="intro-logo-canvas" width="80" height="80"></canvas>
+    <div class="intro-divider"></div>
+    <h2>The Great Sperm Race</h2>
+    <p>You are one sperm among hundreds competing to reach the egg first.<br><br>
+       Dodge red antibodies · Squeeze through mucus barriers · Be first to fertilize!</p>
+    <div class="hint-pill">🏆 Top 10 finish = 50% off &nbsp;·&nbsp; Otherwise = 30% off</div>
+    <button class="btn-primary" onclick="startGame()">Start Race →</button>
+    <button class="btn-outline" onclick="showScreen('lb-screen')">🏆 View Leaderboard</button>
+  </div>
+</div>
+
+<!-- ── Leaderboard Screen ── -->
+<div id="lb-screen" class="screen">
+  <canvas id="lb-anim" style="position:fixed;inset:0;z-index:0;pointer-events:none"></canvas>
+  <div class="lb-header">
+    <div style="width:80px"></div>
+    <div class="lb-htxt">
+      <img src="./mate-logo_003473.svg" alt="mate health" style="height:34px;display:block;margin:0 auto 4px"
+           onerror="this.style.display='none'"/>
+      <h1>Mate Health Semen Race</h1>
+      <p>All-time Leaderboard</p>
+    </div>
+    <button class="lb-back" onclick="showScreen('intro')">← Back</button>
+  </div>
+  <div class="lb-inner">
+    <div class="stats-row">
+      <div class="stat-card"><div class="sv" id="lbs-total">0</div><div class="sl">Total Races</div></div>
+      <div class="stat-card"><div class="sv" id="lbs-best">—</div><div class="sl">Best Finish</div></div>
+      <div class="stat-card"><div class="sv" id="lbs-wins">0</div><div class="sl">Top 10 Wins</div></div>
+    </div>
+    <div class="lb-table">
+      <div class="lb-table-head">
+        <span>🏆 Rankings</span>
+        <small id="lbs-count">0 entries</small>
+      </div>
+      <div id="lbs-list"></div>
+    </div>
+    <div style="text-align:center;font-size:11px;color:#7f8c8d;margin-top:16px">Your Fertility. Your Journey. Your Mate.</div>
+  </div>
+</div>
+
+<!-- ── End Overlay ── -->
+<div id="end-overlay">
+  <div id="end-card">
+    <img src="./mate-logo_003473.svg" alt="" style="height:32px;display:block;margin:0 auto 12px"
+         onerror="this.style.display='none'"/>
+    <h2 id="end-title"></h2>
+    <p class="result-sub" id="end-sub"></p>
+    <div class="disc-band">
+      <div class="disc-label">Your exclusive reward</div>
+      <div class="disc-pct" id="end-pct"></div>
+      <div class="disc-desc" id="end-disc-desc"></div>
+    </div>
+    <div class="code-row">
+      <span class="code-val" id="end-code"></span>
+      <button class="copy-btn" onclick="copyCode()">Copy</button>
+    </div>
+    <div class="qr-wrap">
+      <div class="qr-label">Scan to redeem</div>
+      <canvas id="qr-canvas" width="130" height="130"></canvas>
+    </div>
+    <div class="name-form">
+      <label>Save your result to the leaderboard:</label>
+      <input id="input-name" type="text" placeholder="Your name"/>
+      <input id="input-email" type="email" placeholder="Email address"/>
+      <button class="save-btn" onclick="saveEntry()">Save to Leaderboard</button>
+      <div class="save-confirm" id="save-confirm">✓ Saved!</div>
+    </div>
+    <button class="play-btn" onclick="restartGame()">Race Again</button>
+    <div class="tagline">Your Fertility. Your Journey. Your Mate.</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// ── Canvas & resize ────────────────────────────────────────────
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W, H;
+function resize(){ W = cv.width = window.innerWidth; H = cv.height = window.innerHeight; }
+resize();
+window.addEventListener('resize', resize);
+
+// ── Constants ──────────────────────────────────────────────────
+const TRACK_LEN=5000, NUM_RIVALS=200, NUM_ANTIBODIES=20, NUM_MUCUS=10, EGG_Y=70;
+const COL_DEEP='#003473', COL_SKY='#7ec8e3';
+
+const CATS=[
+  {type:'rapid',      label:'Rapidly Progressive', hc:'#00b894',tc:'#7ee8cc',frac:.30,spdMin:2.55,spdMax:3.7, upAcc:-.26,latNoise:.10},
+  {type:'progressive',label:'Progressive',          hc:'#1a7de8',tc:'#7bbdf5',frac:.35,spdMin:1.8, spdMax:2.8, upAcc:-.20,latNoise:.15},
+  {type:'slow',       label:'Slow Progressive',     hc:'#f5a623',tc:'#fcd07a',frac:.20,spdMin:0.8, spdMax:1.4, upAcc:-.10,latNoise:.18},
+  {type:'nonProg',    label:'Non-Progressive',      hc:'#e83a2e',tc:'#f5908a',frac:.15,spdMin:0.4, spdMax:0.9, upAcc:0,   latNoise:.40},
+];
+
+// ── State ──────────────────────────────────────────────────────
+let player, rivals, antibodies, mucusWalls;
+let gameRunning=false, startTime=0, finished=false, camY=0, rivalEggCount=0;
+let animId=null, currentPromoCode='', pendingEntry=null;
+let keys={};
+document.addEventListener('keydown',e=>{ keys[e.key]=true; if(gameRunning) e.preventDefault(); });
+document.addEventListener('keyup',  e=>{ keys[e.key]=false; });
+let touchStartX=0,touchStartY=0,touchX=null,touchY=null;
+cv.addEventListener('touchstart',e=>{ touchStartX=e.touches[0].clientX; touchStartY=e.touches[0].clientY; touchX=0; touchY=0; });
+cv.addEventListener('touchmove', e=>{ touchX=e.touches[0].clientX-touchStartX; touchY=e.touches[0].clientY-touchStartY; e.preventDefault(); },{passive:false});
+cv.addEventListener('touchend',  ()=>{ touchX=null; touchY=null; });
+
+function rnd(a,b){ return a+Math.random()*(b-a); }
+
+// ── Animated background (per-canvas, no interference with game) ──
+function makeAnimCanvas(canvasEl){
+  const bW=window.innerWidth, bH=window.innerHeight;
+  canvasEl.width=bW; canvasEl.height=bH;
+  const bc=canvasEl.getContext('2d');
+  const sperm=Array.from({length:35},()=>({
+    x:Math.random()*bW, y:Math.random()*bH,
+    angle:Math.random()*Math.PI*2, speed:rnd(.25,.9),
+    size:rnd(6,13), wiggle:Math.random()*Math.PI*2,
+    hue:rnd(195,220), alpha:rnd(.05,.16)
+  }));
+  const dots=Array.from({length:50},()=>({
+    x:Math.random()*bW, y:Math.random()*bH,
+    r:rnd(2,7), vy:rnd(-.28,-.07), alpha:rnd(.04,.11)
+  }));
+  let aid=null;
+  function frame(){
+    aid=requestAnimationFrame(frame);
+    const g=bc.createLinearGradient(0,0,bW,bH);
+    g.addColorStop(0,'#e8f2ff'); g.addColorStop(.5,'#f5f9ff'); g.addColorStop(1,'#ddf0f8');
+    bc.fillStyle=g; bc.fillRect(0,0,bW,bH);
+    dots.forEach(d=>{ d.y+=d.vy; if(d.y<-10) d.y=bH+10;
+      bc.beginPath(); bc.arc(d.x,d.y,d.r,0,Math.PI*2); bc.fillStyle=`rgba(0,52,115,${d.alpha})`; bc.fill(); });
+    sperm.forEach(s=>{
+      s.wiggle+=.04; s.x+=Math.cos(s.angle)*s.speed; s.y+=Math.sin(s.angle)*s.speed;
+      s.angle+=Math.sin(s.wiggle*.3)*.02;
+      if(s.x<-50) s.x=bW+50; if(s.x>bW+50) s.x=-50;
+      if(s.y<-50) s.y=bH+50; if(s.y>bH+50) s.y=-50;
+      bc.save(); bc.globalAlpha=s.alpha; bc.translate(s.x,s.y); bc.rotate(s.angle);
+      bc.beginPath();
+      bc.moveTo(s.size*1.2,0);
+      bc.bezierCurveTo(s.size*1.2,-s.size*.7,-s.size*.6,-s.size*.7,-s.size*.6,0);
+      bc.bezierCurveTo(-s.size*.6,s.size*.7,s.size*1.2,s.size*.7,s.size*1.2,0);
+      bc.fillStyle=`hsl(${s.hue},65%,48%)`; bc.fill();
+      bc.beginPath(); bc.moveTo(-s.size*.6,0);
+      for(let i=1;i<=6;i++){const f=i/6; bc.lineTo(-s.size*.6-f*s.size*5,Math.sin(s.wiggle+f*5)*s.size*f);}
+      bc.strokeStyle=`hsl(${s.hue},55%,65%)`; bc.lineWidth=s.size*.3; bc.lineCap='round'; bc.stroke();
+      bc.restore();
+    });
+  }
+  frame();
+  return ()=>cancelAnimationFrame(aid);
+}
+
+let stopIntroAnim=null, stopLbAnim=null;
+
+// ── Screen management ──────────────────────────────────────────
+function showScreen(id){
+  // Stop running anims
+  if(stopIntroAnim){ stopIntroAnim(); stopIntroAnim=null; }
+  if(stopLbAnim){ stopLbAnim(); stopLbAnim=null; }
+  if(animId){ cancelAnimationFrame(animId); animId=null; gameRunning=false; }
+
+  document.querySelectorAll('.screen').forEach(s=>{ s.classList.remove('active'); s.style.display='none'; });
+  document.getElementById('game-bar').style.display='none';
+
+  const el=document.getElementById(id);
+  el.style.display='flex'; el.classList.add('active');
+
+  if(id==='intro'){
+    stopIntroAnim=makeAnimCanvas(document.getElementById('intro-anim'));
+  }
+  if(id==='lb-screen'){
+    stopLbAnim=makeAnimCanvas(document.getElementById('lb-anim'));
+    renderLBScreen();
+  }
+}
+
+// ── Leaderboard storage ────────────────────────────────────────
+const LB_KEY='matehealth_race_lb';
+function loadLB(){ try{ return JSON.parse(localStorage.getItem(LB_KEY)||'[]'); }catch(e){ return []; } }
+function saveLB(d){ try{ localStorage.setItem(LB_KEY,JSON.stringify(d)); }catch(e){} }
+
+function addLBEntry(position,time,won,name,email){
+  const entries=loadLB();
+  entries.unshift({position, time:parseFloat(time), won, name:name||'Anonymous', email:email||'',
+    date:new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}), ts:Date.now()});
+  saveLB(entries.slice(0,100));
+}
+
+function saveEntry(){
+  const name=document.getElementById('input-name').value.trim()||'Anonymous';
+  const email=document.getElementById('input-email').value.trim();
+  if(pendingEntry){ addLBEntry(pendingEntry.fp, pendingEntry.t, pendingEntry.won, name, email); pendingEntry=null; }
+  document.getElementById('save-confirm').style.display='block';
+  const btn=document.querySelector('.save-btn'); btn.disabled=true; btn.style.opacity='.5';
+}
+
+function renderLBScreen(){
+  const entries=loadLB();
+  const sorted=[...entries].sort((a,b)=>a.position-b.position||a.time-b.time);
+  document.getElementById('lbs-total').textContent=entries.length;
+  document.getElementById('lbs-wins').textContent=entries.filter(e=>e.won).length;
+  document.getElementById('lbs-count').textContent=`${entries.length} entr${entries.length===1?'y':'ies'}`;
+  const best=sorted[0];
+  if(best){
+    const sfx=['th','st','nd','rd'],v=best.position%100;
+    document.getElementById('lbs-best').textContent=`#${best.position}${(v>=11&&v<=13)?'th':(sfx[best.position%10]||'th')}`;
+  } else { document.getElementById('lbs-best').textContent='—'; }
+  const list=document.getElementById('lbs-list');
+  if(!sorted.length){ list.innerHTML='<div class="lb-empty">No races yet. Be the first to play!</div>'; return; }
+  list.innerHTML=sorted.map((e,i)=>{
+    const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':i+1;
+    const bg=i===0?'#f5a623':i===1?'#b8d0ed':i===2?'#c8e6c9':'#f0f4fa';
+    const fc=i===0?'#7a5000':i===1?'#003473':i===2?'#1b5e20':'#7f8c8d';
+    const sfx=['th','st','nd','rd'],v=e.position%100;
+    const suf=(v>=11&&v<=13)?'th':(sfx[e.position%10]||'th');
+    return `<div class="lb-row-item">
+      <div class="lb-badge" style="background:${bg};color:${fc}">${medal}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:500;color:#003473">${e.name||'Anonymous'}</div>
+        <div style="font-size:11px;color:#7f8c8d">${e.email?e.email+' · ':''}${e.date}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div style="font-size:13px;font-weight:700;color:#003473">#${e.position}${suf} · ${e.time}s</div>
+        <div style="font-size:11px;color:${e.won?'#00b894':'#7f8c8d'}">${e.won?'50% off 🎉':'30% off'}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── QR ─────────────────────────────────────────────────────────
+function drawQR(url){
+  const qc=document.getElementById('qr-canvas');
+  const qctx=qc.getContext('2d');
+  qctx.fillStyle='#fff'; qctx.fillRect(0,0,130,130);
+  if(typeof QRCode!=='undefined'){
+    const tmp=document.createElement('div');
+    new QRCode(tmp,{text:url,width:130,height:130,colorDark:COL_DEEP,colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+    setTimeout(()=>{
+      const el=tmp.querySelector('canvas')||tmp.querySelector('img');
+      if(el){ if(el.tagName==='CANVAS') qctx.drawImage(el,0,0,130,130);
+              else{ const i=new Image(); i.onload=()=>qctx.drawImage(i,0,0,130,130); i.src=el.src; } }
+    },200);
+  }
+}
+function copyCode(){
+  navigator.clipboard.writeText(currentPromoCode).catch(()=>{});
+  const btn=document.querySelector('.copy-btn');
+  btn.textContent='Copied!'; setTimeout(()=>btn.textContent='Copy',1500);
+}
+
+// ── Logo canvas fallback ───────────────────────────────────────
+function drawMateLogoCanvas(c,size,color){
+  const cx=size/2,cy=size/2,r=size*.42;
+  const lc=c.getContext('2d'); lc.clearRect(0,0,size,size);
+  [{rad:r,n:28,rMin:size*.030,rMax:size*.072},
+   {rad:r*.70,n:20,rMin:size*.018,rMax:size*.048},
+   {rad:r*.42,n:12,rMin:size*.012,rMax:size*.030}].forEach(ring=>{
+    for(let i=0;i<ring.n;i++){
+      const a=(i/ring.n)*Math.PI*2-Math.PI/2,t=(Math.sin(a*2+.5)+1)/2;
+      lc.beginPath(); lc.arc(cx+Math.cos(a)*ring.rad,cy+Math.sin(a)*ring.rad,ring.rMin+t*(ring.rMax-ring.rMin),0,Math.PI*2);
+      lc.fillStyle=color||COL_DEEP; lc.fill();
+    }
+  });
+}
+
+// ── Game drawing ───────────────────────────────────────────────
+function drawFinishLine(offY){
+  const cy=EGG_Y-offY,arcR=W*1.6,arcCX=W/2,arcCY=cy-arcR+18;
+  const grd=ctx.createLinearGradient(0,cy-28,0,cy+20);
+  grd.addColorStop(0,'rgba(245,166,35,0.20)'); grd.addColorStop(1,'rgba(245,166,35,0)');
+  ctx.fillStyle=grd; ctx.fillRect(0,cy-28,W,48);
+  const halfA=Math.asin(Math.min(1,(W/2)/arcR));
+  ctx.save();
+  ctx.setLineDash([10,8]); ctx.strokeStyle='rgba(0,52,115,0.18)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.arc(arcCX,arcCY,arcR,Math.PI/2-halfA,Math.PI/2+halfA); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle=COL_DEEP; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(arcCX,arcCY,arcR,Math.PI/2-halfA,Math.PI/2+halfA); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle=COL_DEEP; ctx.font='bold 13px Roboto,sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='bottom';
+  ctx.fillText('EGG  ●  FINISH',W/2,cy-6);
+}
+
+function drawSperm(x,y,angle,size,hc,tc,wT,alpha=1){
+  ctx.save(); ctx.globalAlpha=alpha;
+  ctx.translate(x,y); ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(size*1.2,0);
+  ctx.bezierCurveTo(size*1.2,-size*.7,-size*.6,-size*.7,-size*.6,0);
+  ctx.bezierCurveTo(-size*.6,size*.7,size*1.2,size*.7,size*1.2,0);
+  ctx.fillStyle=hc; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-size*.15,-size*.18,size*.45,size*.28,-.5,0,Math.PI*2);
+  ctx.fillStyle='rgba(255,255,255,0.28)'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-size*.6,0);
+  for(let i=1;i<=8;i++){const f=i/8; ctx.lineTo(-size*.6-f*size*6.5,Math.sin(wT+f*5.5)*size*1.3*f);}
+  ctx.strokeStyle=tc; ctx.lineWidth=Math.max(.4,size*.32);
+  ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke();
+  ctx.restore();
+}
+
+function mucusEdge(x,top,m,t){
+  const v=Math.sin(x*.03+t*1.1+m.seed)*m.h*.55+Math.sin(x*.08+t*1.9+m.seed2)*m.h*.3
+          +Math.sin(x*.18+t*3.2+m.seed)*m.h*.15+Math.sin(x*.006+m.seed2*2)*m.h*.25;
+  return(top?-m.h*.5:m.h*.5)+(top?-1:1)*v*.5;
+}
+function drawBlob(x0,x1,m,sy,t){
+  ctx.beginPath(); ctx.moveTo(x0,sy-m.h*1.2);
+  for(let x=x0;x<=x1;x+=5) ctx.lineTo(x,sy+mucusEdge(x,true,m,t));
+  ctx.lineTo(x1,sy+m.h*1.2);
+  for(let x=x1;x>=x0;x-=5) ctx.lineTo(x,sy+mucusEdge(x,false,m,t));
+  ctx.closePath();
+  ctx.fillStyle='rgba(0,184,148,0.15)'; ctx.fill();
+  ctx.strokeStyle='rgba(0,184,148,0.5)'; ctx.lineWidth=1.8; ctx.stroke();
+}
+function drawMucus(m,offY){
+  const sy=m.y-offY,t=Date.now()*.0012;
+  drawBlob(0,m.gapX,m,sy,t); drawBlob(m.gapX+m.gapW,W,m,sy,t);
+  ctx.fillStyle='rgba(0,184,148,0.6)'; ctx.font='10px Roboto,sans-serif'; ctx.textAlign='left';
+  ctx.fillText('mucus barrier',6,sy-m.h*1.2-4);
+}
+function drawAntibody(ab,offY){
+  const sy=ab.y-offY;
+  ctx.save(); ctx.translate(ab.x,sy);
+  ctx.beginPath(); ctx.arc(0,0,ab.r+8,0,Math.PI*2);
+  ctx.fillStyle=`rgba(232,58,46,${.12+.08*Math.sin(Date.now()*.005+ab.phase)})`; ctx.fill();
+  ctx.strokeStyle='#e83a2e'; ctx.lineWidth=3.5; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(0,ab.r*.9); ctx.lineTo(0,0);
+  ctx.moveTo(0,0); ctx.lineTo(-ab.r*.7,-ab.r*.7);
+  ctx.moveTo(0,0); ctx.lineTo(ab.r*.7,-ab.r*.7);
+  ctx.stroke(); ctx.restore();
+}
+function drawBackground(){
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+  ['left','right'].forEach(s=>{
+    const g=ctx.createLinearGradient(s==='left'?0:W,0,s==='left'?70:W-70,0);
+    g.addColorStop(0,'rgba(0,52,115,0.04)'); g.addColorStop(1,'rgba(0,52,115,0)');
+    ctx.fillStyle=g; ctx.fillRect(s==='left'?0:W-70,0,70,H);
+  });
+  ctx.strokeStyle='rgba(126,200,227,0.3)'; ctx.lineWidth=1; ctx.setLineDash([3,18]);
+  for(let x=60;x<W;x+=90){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  ctx.setLineDash([]);
+}
+function drawLegend(){
+  const items=[{l:'You',c:COL_DEEP},{l:'Rapidly Progressive',c:'#00b894'},{l:'Progressive',c:'#1a7de8'},{l:'Slow Progressive',c:'#f5a623'},{l:'Non-Progressive',c:'#e83a2e'}];
+  const ROW=21,PAD=11,DOT=6,bW=218,bH=items.length*ROW+PAD*2,bX=12,bY=H-bH-12;
+  ctx.save();
+  ctx.fillStyle='rgba(255,255,255,0.97)'; ctx.strokeStyle='#b8d0ed'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.roundRect(bX,bY,bW,bH,10); ctx.fill(); ctx.stroke();
+  items.forEach((item,i)=>{
+    const cx2=bX+PAD+DOT,cy2=bY+PAD+i*ROW+ROW/2;
+    ctx.beginPath(); ctx.arc(cx2,cy2,DOT,0,Math.PI*2); ctx.fillStyle=item.c; ctx.fill();
+    ctx.fillStyle=COL_DEEP; ctx.font='400 11px Roboto,sans-serif';
+    ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillText(item.l,cx2+DOT+8,cy2);
+  });
+  ctx.restore();
+}
+function inMucusSolid(px,py,m){
+  if(Math.abs(py-m.y)>m.h) return false;
+  return!(px>m.gapX+8&&px<m.gapX+m.gapW-8);
+}
+
+// ── Countdown ──────────────────────────────────────────────────
+function runCountdown(cb){
+  const phases=[{label:'Ready',color:COL_DEEP,dur:900},{label:'Set',color:'#f5a623',dur:900},{label:'Go!',color:'#00b894',dur:800}];
+  let pi=0,phaseStart=Date.now();
+  function tick(){
+    animId=requestAnimationFrame(tick);
+    drawBackground();
+    for(const m of mucusWalls) drawMucus(m,camY);
+    for(const ab of antibodies) drawAntibody(ab,camY);
+    drawFinishLine(camY);
+    for(const r of rivals){const sy=r.y-camY;if(sy>-40&&sy<H+40)drawSperm(r.x,sy,r.angle,r.size,r.cat.hc,r.cat.tc,0,.55);}
+    const py=player.y-camY;
+    drawSperm(player.x,py,player.angle,player.size+1,COL_DEEP,COL_SKY,0);
+    ctx.beginPath(); ctx.arc(player.x,py,player.size+7,0,Math.PI*2);
+    ctx.strokeStyle='rgba(0,52,115,0.25)'; ctx.lineWidth=2.5; ctx.stroke();
+    drawLegend();
+    const elapsed=Date.now()-phaseStart,ph=phases[pi],frac=Math.min(elapsed/ph.dur,1);
+    const scale=1+.28*Math.sin(frac*Math.PI),alpha=frac>.75?1-(frac-.75)/.25:1;
+    ctx.save(); ctx.globalAlpha=alpha; ctx.translate(W/2,H/2); ctx.scale(scale,scale);
+    ctx.font='700 70px Roboto,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle='rgba(255,255,255,0.85)'; ctx.fillText(ph.label,3,3);
+    ctx.fillStyle=ph.color; ctx.fillText(ph.label,0,0);
+    ctx.restore();
+    if(elapsed>=ph.dur){pi++;if(pi>=phases.length){cancelAnimationFrame(animId);cb();}else phaseStart=Date.now();}
+  }
+  tick();
+}
+
+// ── Start game ─────────────────────────────────────────────────
+function startGame(){
+  if(stopIntroAnim){stopIntroAnim();stopIntroAnim=null;}
+  if(stopLbAnim){stopLbAnim();stopLbAnim=null;}
+  if(animId){cancelAnimationFrame(animId);animId=null;}
+  document.querySelectorAll('.screen').forEach(s=>{s.classList.remove('active');s.style.display='none';});
+  document.getElementById('end-overlay').style.display='none';
+  document.getElementById('game-bar').style.display='flex';
+
+  gameRunning=false; finished=false; rivalEggCount=0;
+  const startY=TRACK_LEN-80;
+  player={x:W/2,y:startY,vx:0,vy:0,angle:-Math.PI/2,alive:true,stunTimer:0,wiggle:0,size:8,speed:4.2};
+  camY=startY-H*.65;
+
+  rivals=[];
+  CATS.forEach(cat=>{
+    const n=Math.round(NUM_RIVALS*cat.frac);
+    for(let i=0;i<n;i++){
+      const spd=rnd(cat.spdMin,cat.spdMax),isNP=cat.type==='nonProg';
+      rivals.push({x:rnd(20,W-20),y:startY,vx:rnd(-.4,.4),
+        vy:isNP?rnd(-spd*.5,spd*.3):-spd*.6,angle:-Math.PI/2,
+        size:rnd(4,7),alive:true,reachedEgg:false,stunned:false,stunTimer:0,
+        wiggle:Math.random()*Math.PI*2,cat,spd,navMode:'swim',targetX:null,targetMucus:null});
+    }
+  });
+  antibodies=[];
+  for(let i=0;i<NUM_ANTIBODIES;i++)
+    antibodies.push({x:rnd(60,W-60),y:rnd(300,TRACK_LEN-400),r:rnd(16,26),vx:rnd(-1.3,1.3),vy:rnd(-.3,.3),phase:Math.random()*Math.PI*2});
+  mucusWalls=[];
+  const used=[];
+  for(let att=0;mucusWalls.length<NUM_MUCUS&&att<1000;att++){
+    const h=rnd(28,48),y=rnd(400,TRACK_LEN-400);
+    if(used.some(u=>Math.abs(u.y-y)<u.h/2+h/2+400)) continue;
+    mucusWalls.push({y,gapX:rnd(60,W-160),gapW:rnd(70,115),h,seed:rnd(0,20),seed2:rnd(0,20)});
+    used.push({y,h});
+  }
+  runCountdown(()=>{startTime=Date.now();gameRunning=true;loop();});
+}
+
+function goHome(){
+  if(animId){cancelAnimationFrame(animId);animId=null;}
+  gameRunning=false;
+  document.getElementById('game-bar').style.display='none';
+  document.getElementById('end-overlay').style.display='none';
+  showScreen('intro');
+}
+function restartGame(){
+  document.getElementById('end-overlay').style.display='none';
+  startGame();
+}
+
+// ── Game loop ──────────────────────────────────────────────────
+function loop(){
+  animId=requestAnimationFrame(loop);
+  update(); draw();
+}
+
+function update(){
+  const now=Date.now();
+  if(!player.alive){
+    if(now-player.stunTimer>1300){player.alive=true;player.vx=0;player.vy=0;}
+  } else {
+    let dx=0,dy=0;
+    if(keys['ArrowLeft']||keys['a']||keys['A']) dx-=1;
+    if(keys['ArrowRight']||keys['d']||keys['D']) dx+=1;
+    if(keys['ArrowUp']||keys['w']||keys['W']) dy-=1;
+    if(keys['ArrowDown']||keys['s']||keys['S']) dy+=1;
+    if(touchX!==null){dx=Math.max(-1,Math.min(1,touchX/60));dy=Math.max(-1,Math.min(1,touchY/60));}
+    dy-=.55;
+    player.vx+=dx*.6; player.vy+=dy*.6;
+    player.vx*=.78; player.vy*=.78;
+    const mag=Math.hypot(player.vx,player.vy);
+    if(mag>player.speed){player.vx=player.vx/mag*player.speed;player.vy=player.vy/mag*player.speed;}
+    player.x+=player.vx; player.y+=player.vy;
+    player.x=Math.max(15,Math.min(W-15,player.x));
+    player.y=Math.max(10,Math.min(TRACK_LEN-10,player.y));
+    if(mag>.1) player.angle=Math.atan2(player.vy,player.vx);
+    player.wiggle=now*.008;
+    for(const m of mucusWalls){
+      if(inMucusSolid(player.x,player.y,m)){player.vy*=-.5;player.y=player.y>m.y?m.y+m.h+1:m.y-m.h-1;}
+    }
+    for(const ab of antibodies){
+      if(Math.hypot(player.x-ab.x,player.y-ab.y)<ab.r+player.size+4){player.alive=false;player.stunTimer=now;break;}
+    }
+    if(!finished&&player.y<EGG_Y+200){
+      finished=true; gameRunning=false;
+      const t=((now-startTime)/1e3).toFixed(1);
+      const fp=rivalEggCount+1,won=fp<=10;
+      const sfx=['th','st','nd','rd'],v=fp%100;
+      const suf=(v>=11&&v<=13)?'th':(sfx[fp%10]||'th');
+      pendingEntry={fp,t,won};
+      document.getElementById('input-name').value='';
+      document.getElementById('input-email').value='';
+      document.getElementById('save-confirm').style.display='none';
+      const sb=document.querySelector('.save-btn');sb.disabled=false;sb.style.opacity='1';
+      setTimeout(()=>showResult(won,t,fp,suf),400);
+    }
+  }
+  const tCam=player.y-H*.65;
+  camY+=(tCam-camY)*.18;
+  camY=Math.max(0,Math.min(TRACK_LEN-H,camY));
+  for(const ab of antibodies){
+    ab.x+=ab.vx; ab.y+=ab.vy;
+    if(ab.x<ab.r||ab.x>W-ab.r) ab.vx*=-1;
+    if(ab.y<80||ab.y>TRACK_LEN-80) ab.vy*=-1;
+  }
+  for(const r of rivals){
+    if(!r.alive||r.reachedEgg) continue;
+    if(r.stunned){if(now-r.stunTimer>1300){r.stunned=false;r.vy=-r.spd*.6;}continue;}
+    r.wiggle+=.05;
+    const isNP=r.cat.type==='nonProg';
+    if(finished){
+      const ex=W/2-r.x,ey=EGG_Y-r.y,d=Math.hypot(ex,ey)||1;
+      r.vx+=ex/d*.08; r.vy+=ey/d*.08;
+    } else {
+      let nearM=null,nearD=Infinity;
+      for(const m of mucusWalls){const d=r.y-m.y;if(d>-30&&d<300&&d<nearD){nearD=d;nearM=m;}}
+      if(nearM){
+        const aligned=r.x>nearM.gapX+8&&r.x<nearM.gapX+nearM.gapW-8;
+        if(!aligned){r.navMode='seekGap';if(r.targetMucus!==nearM){r.targetX=nearM.gapX+nearM.gapW/2+rnd(-10,10);r.targetMucus=nearM;}}
+        else if(r.y<nearM.y-nearM.h){r.navMode='swim';r.targetX=null;r.targetMucus=null;}
+      } else {r.navMode='swim';r.targetX=null;r.targetMucus=null;}
+      if(r.navMode==='seekGap'&&r.targetX!==null&&!isNP){
+        const sx=r.targetX-r.x;
+        r.vx+=Math.sign(sx)*Math.min(.6,Math.abs(sx)*.05); r.vy+=r.cat.upAcc*1.5;
+      } else if(isNP){r.vx+=(Math.random()-.5)*r.cat.latNoise*2;r.vy+=(Math.random()-.5)*r.cat.latNoise*2;}
+      else{r.vx+=(Math.random()-.5)*r.cat.latNoise;r.vy+=r.cat.upAcc;}
+    }
+    const ms=r.spd;
+    r.vx=Math.max(-ms,Math.min(ms,r.vx)); r.vx*=.88;
+    r.vy=isNP?Math.max(-ms,Math.min(ms,r.vy)):Math.max(-ms,r.vy);
+    r.x+=r.vx+Math.sin(r.wiggle)*.2; r.y+=r.vy;
+    r.x=Math.max(10,Math.min(W-10,r.x));
+    const mvx=r.vx+Math.sin(r.wiggle)*.2;
+    if(Math.abs(mvx)>.05||Math.abs(r.vy)>.05) r.angle=Math.atan2(r.vy,mvx);
+    for(const m of mucusWalls){
+      if(inMucusSolid(r.x,r.y,m)){r.vy*=-.3;r.y=r.y>m.y?m.y+m.h+1:m.y-m.h-1;
+        r.navMode='seekGap';r.targetX=m.gapX+m.gapW/2+rnd(-18,18);r.targetMucus=m;}
+    }
+    for(const ab of antibodies){
+      if(Math.hypot(r.x-ab.x,r.y-ab.y)<ab.r+r.size+2){r.stunned=true;r.stunTimer=now;break;}
+    }
+    if(r.y<EGG_Y+55){r.reachedEgg=true;r.alive=false;rivalEggCount++;}
+  }
+}
+
+function draw(){
+  drawBackground();
+  for(const m of mucusWalls) drawMucus(m,camY);
+  for(const ab of antibodies) drawAntibody(ab,camY);
+  drawFinishLine(camY);
+  const now=Date.now();
+  for(const r of rivals){
+    if(!r.alive) continue;
+    const sy=r.y-camY; if(sy<-40||sy>H+40) continue;
+    const a=r.stunned?(Math.floor(now/140)%2===0?.3:.7):.72;
+    drawSperm(r.x,sy,r.angle,r.size,r.cat.hc,r.cat.tc,r.wiggle,a);
+  }
+  const BAR_H=52;
+  if(player.alive){
+    const py=player.y-camY;
+    drawSperm(player.x,py,player.angle,player.size+1,COL_DEEP,COL_SKY,player.wiggle);
+    ctx.beginPath(); ctx.arc(player.x,py,player.size+7,0,Math.PI*2);
+    ctx.strokeStyle='rgba(0,52,115,0.25)'; ctx.lineWidth=2.5; ctx.stroke();
+  } else {
+    const py=player.y-camY;
+    if(Math.floor(now/140)%2===0){ctx.beginPath();ctx.arc(player.x,py,24,0,Math.PI*2);ctx.fillStyle='rgba(232,58,46,0.15)';ctx.fill();}
+    ctx.fillStyle='#e83a2e'; ctx.font='11px Roboto,sans-serif'; ctx.textAlign='center';
+    ctx.fillText('stunned!',player.x,py+38);
+  }
+  const prog=Math.max(0,Math.min(1,(TRACK_LEN-player.y)/(TRACK_LEN-EGG_Y)));
+  ctx.fillStyle='rgba(0,52,115,0.07)'; ctx.beginPath(); ctx.roundRect(W-14,BAR_H+10,8,H-BAR_H-20,4); ctx.fill();
+  const bh=(H-BAR_H-20)*prog;
+  ctx.fillStyle=COL_DEEP; ctx.beginPath(); ctx.roundRect(W-14,H-10-bh,8,bh,4); ctx.fill();
+  drawLegend();
+  const elapsed=((now-startTime)/1e3).toFixed(1);
+  const ahead=rivals.filter(r=>r.alive&&!r.reachedEgg&&r.y<player.y).length+rivalEggCount;
+  document.getElementById('place').textContent=`Position: #${ahead+1}`;
+  document.getElementById('timer').textContent=`Time: ${elapsed}s`;
+  document.getElementById('rivals').textContent=`Rivals ahead: ${ahead}`;
+}
+
+// ── End screen ─────────────────────────────────────────────────
+function showResult(won,elapsed,fp,suf){
+  document.getElementById('end-title').textContent=won?'🎉 You fertilized the egg!':'Great swim! 🏊';
+  document.getElementById('end-sub').textContent=won
+    ?`You finished #${fp}${suf} — top 10!\nHere's 50% off your Mate Health kit.`
+    :`You finished #${fp}${suf}.\nHere's 30% off your Mate Health kit.`;
+  document.getElementById('end-pct').textContent=won?'50% OFF':'30% OFF';
+  document.getElementById('end-disc-desc').textContent='Your Mate Health fertility kit';
+  const code=won?'ASRM50PCT':'PNSI82';
+  currentPromoCode=code;
+  document.getElementById('end-code').textContent=code;
+  drawQR(won?'https://shop.mate.health/discount/ASRM50PCT':'https://shop.mate.health/discount/PNSI82');
+  document.getElementById('end-overlay').style.display='flex';
+  if(animId) cancelAnimationFrame(animId);
+}
+
+// ── Boot ───────────────────────────────────────────────────────
+window.addEventListener('load',()=>{
+  drawMateLogoCanvas(document.getElementById('intro-logo-canvas'),80,COL_DEEP);
+  drawMateLogoCanvas(document.getElementById('bar-logo-cv'),28,'#ffffff');
+  stopIntroAnim=makeAnimCanvas(document.getElementById('intro-anim'));
+});
+</script>
+</body>
+</html>
